@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>معالج الصور الذكي</title>
+    <!-- تضمين Tailwind CSS للتصميم -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* خط Inter للجمالية */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fb;
+        }
+        /* تصميم إدخال الملفات المخصص */
+        .file-input-label {
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .file-input-label:hover {
+            background-color: #f0f4f8;
+            border-color: #93c5fd;
+        }
+        /* لون الزر عند تفعيله (أخضر للتحميل) */
+        #downloadBtn:not(:disabled) {
+            background-color: #10B981; /* Green-500 */
+            --tw-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            --tw-shadow-color: #10B981;
+            box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+        }
+        #downloadBtn:not(:disabled):hover {
+            background-color: #059669; /* Green-600 */
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8 min-h-screen flex items-center justify-center">
+
+    <div id="app" class="w-full max-w-4xl bg-white shadow-2xl rounded-xl p-6 sm:p-10 border border-gray-100">
+        
+        <!-- العنوان -->
+        <header class="text-center mb-10">
+            <h1 class="text-3xl sm:text-4xl font-extrabold text-blue-600 mb-2">معالج الصور الذكي 🎨</h1>
+            <p class="text-gray-600 text-lg">ارفع صورتك واختر بين إزالة الخلفية أو العلامة المائية.</p>
+        </header>
+
+        <!-- منطقة الرفع والإجراءات -->
+        <section class="mb-10 p-6 bg-blue-50 rounded-lg border-blue-200 border-dashed border-2">
+            
+            <input type="file" id="imageInput" accept="image/*" class="hidden" onchange="handleFileSelect(event)">
+            
+            <!-- زر اختيار الملف -->
+            <label for="imageInput" class="file-input-label flex flex-col items-center justify-center h-32 border-2 border-dashed border-blue-400 rounded-lg text-blue-600 font-semibold text-center hover:bg-blue-100 transition duration-300">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+                <span id="fileNameDisplay">انقر هنا لرفع صورة (يدعم JPG، PNG، وغيرها)</span>
+            </label>
+
+            <!-- تحديد العملية الجديدة -->
+            <div class="mt-4 p-4 bg-white rounded-lg shadow-inner">
+                <h3 class="font-semibold text-gray-700 mb-3">اختر العملية المطلوبة:</h3>
+                <div class="flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-4 sm:space-x-reverse">
+                    <!-- خيار إزالة الخلفية -->
+                    <label class="flex items-center space-x-2 space-x-reverse cursor-pointer">
+                        <input type="radio" name="task" value="removeBackground" id="taskBg" checked class="form-radio text-blue-600 h-5 w-5">
+                        <span class="text-gray-700 font-medium">إزالة الخلفية</span>
+                    </label>
+                    <!-- خيار إزالة العلامة المائية -->
+                    <label class="flex items-center space-x-2 space-x-reverse cursor-pointer">
+                        <input type="radio" name="task" value="removeWatermark" id="taskWm" class="form-radio text-blue-600 h-5 w-5">
+                        <span class="text-gray-700 font-medium">إزالة العلامة المائية (تحسين بواسطة AI)</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- زر المعالجة -->
+            <button id="processBtn" onclick="processImage()" 
+                    class="mt-6 w-full py-3 bg-green-500 text-white font-bold rounded-lg shadow-lg hover:bg-green-600 transition duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center" 
+                    disabled>
+                <span id="buttonText">بدء المعالجة</span>
+                <svg id="loadingSpinner" class="animate-spin -ml-1 mr-3 h-5 w-5 text-white hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+            </button>
+            
+            <!-- رسائل الحالة -->
+            <p id="statusMessage" class="text-center mt-4 text-sm font-medium text-red-500"></p>
+
+        </section>
+
+        <!-- منطقة النتائج -->
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <!-- الصورة الأصلية -->
+            <div class="p-4 border rounded-lg shadow-md">
+                <h2 class="text-xl font-semibold mb-3 text-gray-700">الصورة الأصلية</h2>
+                <div class="h-64 flex items-center justify-center bg-gray-100 rounded-lg overflow-hidden">
+                    <img id="originalImage" src="https://placehold.co/400x400/eeeeee/333333?text=صورتك+الأصلية" alt="الصورة الأصلية" class="max-h-full max-w-full rounded-md object-contain">
+                </div>
+            </div>
+            
+            <!-- الصورة الناتجة -->
+            <div class="p-4 border rounded-lg shadow-md">
+                <h2 class="text-xl font-semibold mb-3 text-gray-700">النتيجة (الصورة المعالجة)</h2>
+                <!-- منطقة عرض الصورة مع شبكة الشفافية -->
+                <div class="h-64 flex items-center justify-center rounded-lg overflow-hidden" 
+                     style="background-image: linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%); background-size: 20px 20px; background-position: 0 0, 0 10px, 10px -10px, -10px 0px;">
+                    <img id="resultImage" src="https://placehold.co/400x400/eeeeee/333333?text=النتيجة+هنا" alt="الصورة الناتجة" class="max-h-full max-w-full rounded-md object-contain">
+                </div>
+                
+                <!-- زر التحميل - يضيء بالأخضر عند التفعيل -->
+                <button id="downloadBtn" onclick="downloadResult()" 
+                        class="mt-4 w-full py-2 text-white font-bold rounded-lg transition duration-300 disabled:opacity-50 disabled:cursor-not-allowed bg-blue-500 hover:bg-blue-600" 
+                        disabled>
+                    تحميل الصورة الناتجة
+                </button>
+            </div>
+        </section>
+
+        <!-- رسالة الخطأ -->
+        <div id="errorModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+            <div class="bg-white p-8 rounded-xl shadow-2xl max-w-md w-full text-center">
+                <h3 class="text-2xl font-bold text-red-600 mb-4">حدث خطأ في المعالجة</h3>
+                <p id="errorModalText" class="text-gray-700 mb-6">تعذر إكمال العملية. قد تكون الصورة معقدة جداً، أو هناك مشكلة في الاتصال. الرجاء تجربة صورة أبسط أو اختيار عملية أخرى.</p>
+                <button onclick="document.getElementById('errorModal').classList.add('hidden')" class="py-2 px-6 bg-red-500 text-white rounded-lg hover:bg-red-600">إغلاق</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script type="module">
+        // متغيرات الحالة العامة
+        let selectedFile = null;
+        // النموذج المستخدم لمعالجة الصور
+        const MODEL_NAME = "gemini-2.5-flash-image-preview";
+        
+        // 🚨 هام جداً: هذا هو المكان الذي يجب على المشتري وضع مفتاح API الخاص به.
+        // يجب أن يكون المفتاح صالحاً من Google AI Studio أو Google Cloud Console.
+        const apiKey = "AIzaSyC_K9Mq28AXXXZ3EllTiuyjuOoh3Kz6kzM"; 
+
+        const elements = {
+            imageInput: document.getElementById('imageInput'),
+            fileNameDisplay: document.getElementById('fileNameDisplay'),
+            originalImage: document.getElementById('originalImage'),
+            resultImage: document.getElementById('resultImage'),
+            processBtn: document.getElementById('processBtn'),
+            downloadBtn: document.getElementById('downloadBtn'),
+            loadingSpinner: document.getElementById('loadingSpinner'),
+            buttonText: document.getElementById('buttonText'),
+            statusMessage: document.getElementById('statusMessage'),
+            errorModal: document.getElementById('errorModal'),
+            errorModalText: document.getElementById('errorModalText'),
+            taskBg: document.getElementById('taskBg'),
+            taskWm: document.getElementById('taskWm'),
+        };
+
+        /**
+         * دالة مساعدة لتحويل كائن File إلى سلسلة Base64.
+         */
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = () => resolve(reader.result.split(',')[1]); 
+                reader.onerror = error => reject(error);
+            });
+        }
+
+        /**
+         * تحديث حالة زر المعالجة وعرض مؤشر التحميل.
+         */
+        function setLoadingState(isLoading) {
+            elements.processBtn.disabled = isLoading || selectedFile === null;
+            elements.downloadBtn.disabled = true; 
+            elements.loadingSpinner.classList.toggle('hidden', !isLoading);
+            
+            const selectedTaskElement = document.querySelector('input[name="task"]:checked');
+            const selectedTask = selectedTaskElement ? selectedTaskElement.value : 'removeBackground'; 
+
+            let defaultText = selectedTask === 'removeWatermark' ? 'إزالة العلامة المائية الآن' : 'إزالة الخلفية الآن';
+
+            elements.buttonText.textContent = isLoading ? 'جاري المعالجة... يرجى الانتظار.' : defaultText;
+            elements.statusMessage.textContent = isLoading ? 'يرجى الانتظار، قد تستغرق العملية بضع ثوانٍ...' : '';
+            elements.statusMessage.classList.toggle('text-red-500', !isLoading);
+            elements.statusMessage.classList.toggle('text-blue-500', isLoading);
+        }
+
+        /**
+         * يتم استدعاؤها عند اختيار ملف جديد.
+         */
+        window.handleFileSelect = function(event) {
+            const file = event.target.files[0];
+            if (!file) {
+                // إعادة ضبط الحالة إذا لم يتم اختيار ملف
+                selectedFile = null;
+                elements.fileNameDisplay.textContent = 'انقر هنا لرفع صورة (يدعم JPG، PNG، وغيرها)';
+                elements.originalImage.src = "https://placehold.co/400x400/eeeeee/333333?text=صورتك+الأصلية";
+                elements.resultImage.src = "https://placehold.co/400x400/eeeeee/333333?text=النتيجة+هنا";
+                setLoadingState(false);
+                return;
+            }
+
+            selectedFile = file;
+            elements.fileNameDisplay.textContent = `الملف المحدد: ${file.name}`;
+            
+            // عرض معاينة للصورة الأصلية
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                elements.originalImage.src = e.target.result;
+                elements.resultImage.src = "https://placehold.co/400x400/eeeeee/333333?text=اختر+العملية+وانقر+بدء+المعالجة";
+            };
+            reader.readAsDataURL(file);
+
+            setLoadingState(false); // تمكين الزر بعد اختيار الملف
+        }
+
+        /**
+         * دالة للتعامل مع منطق استدعاء API لمعالجة الصورة (إزالة الخلفية أو العلامة المائية).
+         */
+        window.processImage = async function() {
+            if (!selectedFile) {
+                showError('الرجاء اختيار ملف صورة أولاً.');
+                return;
+            }
+
+            if (apiKey === "") {
+                // رسالة خطأ واضحة للمشتري
+                showError('تنبيه: يجب إدخال مفتاح API في الكود ليعمل التطبيق.');
+                elements.statusMessage.textContent = '❌ لم يتم إعداد مفتاح API.';
+                elements.statusMessage.classList.add('text-red-500');
+                return;
+            }
+
+            setLoadingState(true);
+            elements.downloadBtn.disabled = true;
+            elements.resultImage.src = "https://placehold.co/400x400/eeeeee/333333?text=جاري+المعالجة...";
+
+            try {
+                const base64Data = await fileToBase64(selectedFile);
+                
+                // --- منطق تحديد المهمة والبرومبت (Prompt) ---
+                const selectedTask = document.querySelector('input[name="task"]:checked').value;
+                let userPrompt = "";
+                let downloadFilename = "";
+
+                if (selectedTask === 'removeWatermark') {
+                    // برومبت إزالة العلامة المائية (AI Inpainting)
+                    userPrompt = "مهمتك هي إزالة جميع العلامات المائية وأي عناصر دخيلة متراكبة من هذه الصورة. يجب إزالة كل النصوص المتراكبة (مثل عناوين المواقع)، والشعارات، والأيقونات، والعلامات المائية بجميع صيغها وأنواعها. يجب أن تبدو الصورة الناتجة طبيعية تماماً وخالية من أي تشوهات أو ضبابية مكان العلامة المائية. لا تقم بتغيير محتوى الصورة الأساسي أو خلفيتها.";
+                    downloadFilename = 'removed_watermark_image.png';
+                } else {
+                    // برومبت إزالة الخلفية (AI Background Removal)
+                    userPrompt = "قم بإزالة الخلفية من هذه الصورة. يجب أن تكون الصورة الناتجة بخلفية شفافة تماماً. لا تقم بإضافة أي عناصر جديدة أو تغيير الموضوع الرئيسي للصورة.";
+                    downloadFilename = 'removed_background_image.png';
+                }
+                
+                elements.downloadBtn.setAttribute('data-filename', downloadFilename);
+                // --- نهاية منطق البرومبت ---
+
+                const payload = {
+                    contents: [
+                        {
+                            role: "user",
+                            parts: [
+                                { text: userPrompt },
+                                {
+                                    inlineData: {
+                                        mimeType: selectedFile.type,
+                                        data: base64Data
+                                    }
+                                }
+                            ]
+                        }
+                    ],
+                };
+
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${apiKey}`;
+
+                let response;
+                let success = false;
+                const MAX_RETRIES = 3;
+                let delay = 1000;
+
+                // تنفيذ الاتصال مع التراجع الأسي (Exponential Backoff)
+                for (let i = 0; i < MAX_RETRIES; i++) {
+                    try {
+                        response = await fetch(apiUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+
+                        if (response.ok) {
+                            success = true;
+                            break;
+                        } else if (response.status === 429 && i < MAX_RETRIES - 1) {
+                            await new Promise(resolve => setTimeout(resolve, delay));
+                            delay *= 2; 
+                            continue;
+                        } else {
+                            const errorData = await response.json();
+                            throw new Error(`API Request Failed: ${response.status} ${response.statusText}. Details: ${JSON.stringify(errorData)}`);
+                        }
+                    } catch (e) {
+                        console.error(`Attempt ${i + 1} failed:`, e.message);
+                        if (i === MAX_RETRIES - 1) throw e;
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        delay *= 2;
+                    }
+                }
+
+                if (!success) {
+                    throw new Error("فشلت محاولة الاتصال بـ API بعد عدة محاولات.");
+                }
+
+                const result = await response.json();
+                const part = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+                const resultBase64 = part?.inlineData?.data;
+                const resultMimeType = part?.inlineData?.mimeType;
+
+                if (resultBase64 && resultMimeType && resultMimeType.startsWith("image/")) {
+                    const imageUrl = `data:${resultMimeType};base64,${resultBase64}`;
+                    elements.resultImage.src = imageUrl;
+                    
+                    elements.downloadBtn.disabled = false; 
+                    elements.statusMessage.textContent = '✅ تمت المعالجة بنجاح! يمكنك الآن تحميل الصورة.';
+                    elements.statusMessage.classList.remove('text-red-500', 'text-blue-500');
+                    elements.statusMessage.classList.add('text-green-500');
+                } else {
+                    throw new Error("لم يتم العثور على صورة في الاستجابة أو حدث خطأ في المعالجة. قد تكون الصورة غير مدعومة أو معقدة جداً.");
+                }
+
+            } catch (error) {
+                console.error('Error processing image:', error);
+                
+                elements.errorModalText.textContent = 'تعذر إكمال العملية. تأكد من جودة الصورة أو حاول استخدام صورة أبسط.';
+                showError(); 
+                
+                elements.resultImage.src = "https://placehold.co/400x400/eeeeee/333333?text=حدث+خطأ";
+                elements.statusMessage.textContent = '❌ فشلت المعالجة. يرجى مراجعة الصورة والمحاولة مرة أخرى.';
+                elements.statusMessage.classList.remove('text-green-500', 'text-blue-500');
+                elements.statusMessage.classList.add('text-red-500');
+
+            } finally {
+                setLoadingState(false);
+            }
+        }
+
+        /**
+         * عرض نافذة خطأ مخصصة.
+         */
+        function showError(message = 'تعذر إكمال العملية.') {
+            elements.errorModalText.textContent = message;
+            elements.errorModal.classList.remove('hidden');
+            elements.errorModal.classList.add('flex');
+        }
+
+        /**
+         * تحميل الصورة الناتجة.
+         */
+        window.downloadResult = function() {
+            const imageURL = elements.resultImage.src;
+            if (!imageURL || imageURL.includes('placehold.co') || elements.downloadBtn.disabled) {
+                elements.statusMessage.textContent = 'الرجاء معالجة صورة بنجاح أولاً قبل التحميل.';
+                elements.statusMessage.classList.remove('text-green-500', 'text-blue-500');
+                elements.statusMessage.classList.add('text-red-500');
+                return;
+            }
+
+            const downloadFilename = elements.downloadBtn.getAttribute('data-filename') || 'processed_image.png';
+
+            const link = document.createElement('a');
+            link.href = imageURL;
+            link.download = downloadFilename; 
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // التهيئة عند تحميل النافذة
+        window.onload = () => {
+             elements.taskBg.addEventListener('change', () => setLoadingState(false));
+             elements.taskWm.addEventListener('change', () => setLoadingState(false));
+             setLoadingState(false); 
+        };
+    </script>
+</body>
+</html>
